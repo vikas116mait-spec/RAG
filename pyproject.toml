@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "rag-starter"
+version = "0.1.0"
+description = "A small local Retrieval-Augmented Generation starter."
+readme = "README.md"
+requires-python = ">=3.10"
+authors = [{ name = "RAG Starter" }]
+dependencies = []
+
+[project.optional-dependencies]
+openai = ["openai>=1.30.0"]
+milvus = ["pymilvus>=2.4.0"]
+embeddings = ["fastembed>=0.6.0"]
+service = ["fastapi>=0.110.0", "uvicorn[standard]>=0.27.0", "pypdf>=4.0.0", "PyMuPDF>=1.24.0", "python-multipart>=0.0.9"]
+all = ["openai>=1.30.0", "pymilvus>=2.4.0", "fastembed>=0.6.0", "fastapi>=0.110.0", "uvicorn[standard]>=0.27.0", "pypdf>=4.0.0", "PyMuPDF>=1.24.0", "python-multipart>=0.0.9"]
+
+[project.scripts]
+rag = "rag.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["rag*"]

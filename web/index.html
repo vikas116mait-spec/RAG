@@ -1,0 +1,1478 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PDF RAG</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0f1114;
+      --surface: #171b20;
+      --surface-2: #1f252c;
+      --surface-3: #262d36;
+      --line: #343d48;
+      --line-strong: #475260;
+      --text: #f4f7fa;
+      --muted: #aab4c0;
+      --soft: #d9e0e7;
+      --green: #17c784;
+      --green-2: #0e9d68;
+      --cyan: #43c7e8;
+      --amber: #f4bf5f;
+      --red: #ff6b6b;
+      --shadow: 0 18px 44px rgba(0, 0, 0, 0.32);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      letter-spacing: 0;
+    }
+
+    button,
+    input,
+    textarea {
+      font: inherit;
+    }
+
+    button {
+      border: 0;
+      border-radius: 6px;
+      min-height: 42px;
+      padding: 0 14px;
+      color: #07130e;
+      background: var(--green);
+      font-weight: 750;
+      cursor: pointer;
+      transition: background 140ms ease, border-color 140ms ease, transform 140ms ease;
+    }
+
+    button:hover { background: #27d493; }
+    button:active { transform: translateY(1px); }
+    button:disabled { opacity: 0.55; cursor: wait; transform: none; }
+
+    button.secondary {
+      color: var(--text);
+      background: var(--surface-2);
+      border: 1px solid var(--line);
+    }
+
+    button.secondary:hover {
+      background: var(--surface-3);
+      border-color: var(--line-strong);
+    }
+
+    button.ghost {
+      min-height: 34px;
+      color: var(--soft);
+      background: transparent;
+      border: 1px solid var(--line);
+      padding: 0 10px;
+      font-size: 13px;
+    }
+
+    button.ghost:hover {
+      background: var(--surface-2);
+      border-color: var(--line-strong);
+    }
+
+    .btn-icon {
+      width: 15px;
+      height: 15px;
+      display: inline-block;
+      vertical-align: -2px;
+      margin-right: 6px;
+    }
+
+    .btn-icon svg {
+      width: 100%;
+      height: 100%;
+      stroke: currentColor;
+      stroke-width: 2;
+      fill: none;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .app {
+      min-height: 100vh;
+      display: grid;
+      grid-template-rows: auto 1fr;
+    }
+
+    header {
+      min-height: 72px;
+      padding: 16px 24px;
+      border-bottom: 1px solid var(--line);
+      background: #12161a;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .mark {
+      width: 34px;
+      height: 34px;
+      border-radius: 8px;
+      background: var(--green);
+      color: #06130d;
+      display: grid;
+      place-items: center;
+      font-weight: 900;
+      box-shadow: 0 10px 24px rgba(23, 199, 132, 0.18);
+      flex: 0 0 auto;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 20px;
+      line-height: 1.1;
+      font-weight: 800;
+    }
+
+    .subtitle {
+      margin-top: 3px;
+      color: var(--muted);
+      font-size: 13px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 55vw;
+    }
+
+    .status-row {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .status-pill {
+      min-height: 34px;
+      border: 1px solid var(--line);
+      background: var(--surface);
+      border-radius: 999px;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 0 12px;
+      color: var(--muted);
+      font-size: 13px;
+      white-space: nowrap;
+    }
+
+    .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--amber);
+      flex: 0 0 auto;
+    }
+
+    .dot.ok { background: var(--green); }
+    .dot.bad { background: var(--red); }
+
+    main {
+      display: grid;
+      grid-template-columns: minmax(320px, 390px) minmax(0, 1fr);
+      min-height: calc(100vh - 72px);
+    }
+
+    aside {
+      border-right: 1px solid var(--line);
+      background: #14181d;
+      padding: 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .workspace {
+      padding: 22px;
+      display: grid;
+      grid-template-rows: minmax(0, 1fr);
+      gap: 16px;
+      min-width: 0;
+    }
+
+    .panel {
+      border: 1px solid var(--line);
+      background: var(--surface);
+      border-radius: 8px;
+      box-shadow: var(--shadow);
+    }
+
+    .panel-body {
+      padding: 18px;
+    }
+
+    .panel-head {
+      padding: 15px 18px;
+      border-bottom: 1px solid var(--line);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    h2 {
+      margin: 0;
+      font-size: 15px;
+      line-height: 1.2;
+      font-weight: 760;
+    }
+
+    .muted {
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    label {
+      display: block;
+      color: var(--muted);
+      font-size: 13px;
+      margin: 14px 0 7px;
+    }
+
+    input[type="file"] {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    input[type="number"],
+    textarea {
+      width: 100%;
+      border: 1px solid var(--line);
+      background: #101317;
+      color: var(--text);
+      padding: 11px 12px;
+      border-radius: 6px;
+      outline: none;
+    }
+
+    input[type="number"]:focus,
+    textarea:focus {
+      border-color: var(--cyan);
+      box-shadow: 0 0 0 3px rgba(67, 199, 232, 0.13);
+    }
+
+    textarea {
+      min-height: 108px;
+      resize: vertical;
+      line-height: 1.5;
+    }
+
+    .dropzone {
+      border: 1px dashed var(--line-strong);
+      background: #11161a;
+      border-radius: 8px;
+      padding: 18px;
+      display: grid;
+      gap: 12px;
+      cursor: pointer;
+      transition: border-color 140ms ease, background 140ms ease;
+    }
+
+    .dropzone:hover,
+    .dropzone.active {
+      border-color: var(--cyan);
+      background: #141c21;
+    }
+
+    .drop-main {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+    }
+
+    .file-token {
+      width: 48px;
+      height: 58px;
+      border-radius: 7px;
+      background: var(--surface-2);
+      border: 1px solid var(--line);
+      display: grid;
+      place-items: center;
+      color: var(--green);
+      font-size: 12px;
+      font-weight: 900;
+      flex: 0 0 auto;
+    }
+
+    .file-copy {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .file-title {
+      font-weight: 760;
+      margin-bottom: 4px;
+    }
+
+    .file-name {
+      color: var(--muted);
+      font-size: 13px;
+      overflow-wrap: anywhere;
+      line-height: 1.35;
+    }
+
+    .file-detail {
+      color: var(--muted);
+      font-size: 12px;
+      margin-top: 5px;
+    }
+
+    .settings-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    .toggle-list {
+      display: grid;
+      gap: 10px;
+      margin-top: 14px;
+    }
+
+    .toggle {
+      min-height: 38px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 9px 10px;
+      border: 1px solid var(--line);
+      background: #11161a;
+      border-radius: 6px;
+      color: var(--soft);
+      font-size: 14px;
+      cursor: pointer;
+    }
+
+    .toggle input {
+      width: 17px;
+      height: 17px;
+      accent-color: var(--green);
+    }
+
+    .actions {
+      display: flex;
+      gap: 10px;
+      margin-top: 16px;
+    }
+
+    .actions button {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .message {
+      margin-top: 12px;
+      min-height: 21px;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.4;
+    }
+
+    .message.ok { color: var(--green); }
+    .message.bad { color: var(--red); }
+
+    .doc-meta {
+      display: grid;
+      gap: 10px;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.45;
+    }
+
+    .doc-name {
+      color: var(--text);
+      font-weight: 760;
+      overflow-wrap: anywhere;
+    }
+
+    .stat-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .stat {
+      border: 1px solid var(--line);
+      background: #11161a;
+      border-radius: 6px;
+      padding: 10px;
+      min-width: 0;
+    }
+
+    .stat-value {
+      color: var(--text);
+      font-size: 18px;
+      font-weight: 820;
+      line-height: 1.1;
+    }
+
+    .stat-label {
+      margin-top: 4px;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .view-link {
+      min-height: 36px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid var(--line);
+      background: var(--surface-2);
+      color: var(--text);
+      border-radius: 6px;
+      padding: 0 12px;
+      text-decoration: none;
+      font-size: 13px;
+      font-weight: 760;
+      width: fit-content;
+    }
+
+    .view-link:hover {
+      border-color: var(--line-strong);
+      background: var(--surface-3);
+    }
+
+    .top-k-control {
+      border: 1px solid var(--line);
+      background: #11161a;
+      border-radius: 6px;
+      padding: 10px;
+    }
+
+    .top-k-control label {
+      margin: 0 0 7px;
+    }
+
+    .mode-controls {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .mode-controls .toggle {
+      margin: 0;
+      min-height: 40px;
+      font-size: 14px;
+      background: var(--surface-2);
+    }
+
+    .mode-controls .toggle:has(input:checked) {
+      border-color: var(--cyan);
+      color: var(--text);
+      background: #12232a;
+    }
+
+    .quick-prompts {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .chip {
+      border: 1px solid var(--line);
+      background: #11161a;
+      color: var(--soft);
+      border-radius: 999px;
+      padding: 7px 10px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+
+    .chip:hover {
+      border-color: var(--cyan);
+      color: var(--text);
+    }
+
+    .progress {
+      height: 3px;
+      background: #11161a;
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 12px;
+      display: none;
+    }
+
+    .progress.active {
+      display: block;
+    }
+
+    .progress span {
+      display: block;
+      width: 40%;
+      height: 100%;
+      background: var(--green);
+      animation: progress-slide 1.1s ease-in-out infinite;
+    }
+
+    @keyframes progress-slide {
+      0% { transform: translateX(-100%); }
+      100% { transform: translateX(260%); }
+    }
+
+    .source {
+      border: 1px solid var(--line);
+      background: #12171c;
+      border-radius: 8px;
+      padding: 13px;
+    }
+
+    .source-head {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 10px;
+      align-items: flex-start;
+    }
+
+    .source-name {
+      color: var(--soft);
+      font-size: 13px;
+      font-weight: 700;
+      overflow-wrap: anywhere;
+      min-width: 0;
+    }
+
+    .badge {
+      color: #07130e;
+      background: var(--cyan);
+      padding: 4px 7px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 800;
+      white-space: nowrap;
+      flex: 0 0 auto;
+    }
+
+    .source p {
+      margin: 0;
+      color: #d7dee6;
+      font-size: 13px;
+      line-height: 1.52;
+    }
+
+    .score {
+      margin-top: 10px;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .score-track {
+      height: 4px;
+      background: #0e1216;
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.04);
+    }
+
+    .score-fill {
+      height: 100%;
+      background: var(--green);
+      border-radius: inherit;
+    }
+
+    .empty-state {
+      min-height: 180px;
+      display: grid;
+      place-items: center;
+      text-align: center;
+      color: var(--muted);
+      padding: 18px;
+      line-height: 1.45;
+    }
+
+    .chat-shell {
+      min-height: calc(100vh - 116px);
+      min-width: 0;
+      display: grid;
+      grid-template-rows: auto minmax(0, 1fr) auto;
+      overflow: hidden;
+    }
+
+    .chat-head {
+      padding: 15px 18px;
+      border-bottom: 1px solid var(--line);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+    }
+
+    .chat-head-copy {
+      min-width: 0;
+      display: grid;
+      gap: 4px;
+    }
+
+    .chat-tools {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 10px;
+      flex-wrap: wrap;
+      flex: 0 0 auto;
+    }
+
+    .chat-log {
+      overflow: auto;
+      padding: 20px;
+      display: grid;
+      gap: 16px;
+      align-content: start;
+      scroll-behavior: smooth;
+    }
+
+    .empty-chat {
+      min-height: 260px;
+      display: grid;
+      place-items: center;
+      text-align: center;
+      color: var(--muted);
+      line-height: 1.5;
+      border: 1px dashed var(--line);
+      border-radius: 8px;
+      background: #11161a;
+      padding: 24px;
+    }
+
+    .chat-row {
+      width: min(960px, 100%);
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      justify-self: start;
+    }
+
+    .chat-row.user {
+      flex-direction: row-reverse;
+      justify-self: end;
+    }
+
+    .avatar {
+      width: 36px;
+      height: 36px;
+      border-radius: 8px;
+      display: grid;
+      place-items: center;
+      border: 1px solid var(--line);
+      background: var(--surface-2);
+      color: var(--soft);
+      font-size: 12px;
+      font-weight: 850;
+      flex: 0 0 auto;
+    }
+
+    .chat-row.user .avatar {
+      background: var(--green);
+      border-color: var(--green);
+      color: #07130e;
+    }
+
+    .message-stack {
+      min-width: 0;
+      display: grid;
+      gap: 8px;
+    }
+
+    .chat-row.user .message-stack {
+      justify-items: end;
+    }
+
+    .bubble {
+      max-width: 100%;
+      border: 1px solid var(--line);
+      background: #12171c;
+      border-radius: 8px;
+      padding: 13px 14px;
+      color: var(--soft);
+      line-height: 1.58;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+
+    .chat-row.user .bubble {
+      background: #14241e;
+      border-color: rgba(23, 199, 132, 0.42);
+      color: var(--text);
+    }
+
+    .bubble.loading {
+      color: var(--muted);
+    }
+
+    .bubble.failed {
+      border-color: rgba(255, 107, 107, 0.55);
+      color: #ffd0d0;
+    }
+
+    .bubble strong {
+      color: var(--text);
+      font-weight: 850;
+    }
+
+    .citation-chip {
+      display: inline-flex;
+      align-items: center;
+      min-height: 20px;
+      padding: 1px 6px;
+      border: 1px solid rgba(92, 214, 255, 0.36);
+      border-radius: 999px;
+      background: rgba(92, 214, 255, 0.10);
+      color: #9ee7ff;
+      font-size: 12px;
+      font-weight: 800;
+      vertical-align: baseline;
+    }
+
+    .answer-heading {
+      display: inline-block;
+      margin-top: 4px;
+      color: var(--text);
+      font-weight: 850;
+    }
+
+    .answer-bullet {
+      display: inline-block;
+      padding-left: 2px;
+    }
+
+    .message-meta {
+      color: var(--muted);
+      font-size: 12px;
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    .chat-row.user .message-meta {
+      justify-content: flex-end;
+    }
+
+    .message-sources {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #101419;
+      overflow: hidden;
+    }
+
+    .message-sources summary {
+      min-height: 38px;
+      padding: 10px 12px;
+      cursor: pointer;
+      color: var(--soft);
+      font-size: 13px;
+      font-weight: 750;
+    }
+
+    .message-sources[open] summary {
+      border-bottom: 1px solid var(--line);
+    }
+
+    .source-list {
+      display: grid;
+      gap: 10px;
+      padding: 12px;
+    }
+
+    .composer {
+      border-top: 1px solid var(--line);
+      background: #14181d;
+      padding: 14px 18px 16px;
+    }
+
+    .composer-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 220px;
+      gap: 14px;
+      align-items: end;
+    }
+
+    .composer-main label {
+      margin-top: 0;
+    }
+
+    .composer textarea {
+      min-height: 78px;
+      max-height: 170px;
+      resize: vertical;
+    }
+
+    .composer-actions {
+      display: grid;
+      gap: 10px;
+    }
+
+    @media (max-width: 1120px) {
+      main { grid-template-columns: 340px minmax(0, 1fr); }
+    }
+
+    @media (max-width: 820px) {
+      header {
+        align-items: flex-start;
+        flex-direction: column;
+        padding: 15px 16px;
+      }
+
+      .subtitle { max-width: 100%; white-space: normal; }
+      .status-row { justify-content: flex-start; }
+      main { grid-template-columns: 1fr; }
+      aside { border-right: 0; border-bottom: 1px solid var(--line); padding: 16px; }
+      .workspace { padding: 16px; }
+      .chat-shell { min-height: 680px; }
+      .composer-grid { grid-template-columns: 1fr; }
+      .composer-actions { grid-template-columns: 1fr 1fr; }
+      .top-k-control { grid-column: 1 / -1; }
+      .settings-grid { grid-template-columns: 1fr; }
+      .stat-grid { grid-template-columns: 1fr; }
+    }
+
+    @media (max-width: 460px) {
+      .drop-main { align-items: flex-start; flex-direction: column; }
+      .actions { grid-template-columns: 1fr; display: grid; }
+      .chat-head { align-items: flex-start; flex-direction: column; }
+      .chat-tools { width: 100%; justify-content: space-between; }
+      .chat-log { padding: 14px; }
+      .composer { padding: 12px; }
+      .composer-actions { grid-template-columns: 1fr; }
+      .chat-row,
+      .chat-row.user {
+        width: 100%;
+        flex-direction: column;
+        justify-self: stretch;
+      }
+      .chat-row.user .message-stack,
+      .chat-row.user .message-meta {
+        justify-items: stretch;
+        justify-content: flex-start;
+      }
+      .source-head { flex-direction: column; }
+      .badge { width: fit-content; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div class="brand">
+        <div class="mark">R</div>
+        <div>
+          <h1>PDF RAG</h1>
+          <div id="collectionSubtitle" class="subtitle">rag / rag_chunking_accuracy</div>
+        </div>
+      </div>
+      <div class="status-row">
+        <div class="status-pill"><span id="statusDot" class="dot"></span><span id="statusText">Milvus checking</span></div>
+        <div class="status-pill"><span id="llmDot" class="dot"></span><span id="llmText">LLM checking</span></div>
+      </div>
+    </header>
+
+    <main>
+      <aside>
+        <form id="uploadForm" class="panel">
+          <div class="panel-head">
+            <h2>Document</h2>
+            <span class="muted">PDF only</span>
+          </div>
+          <div class="panel-body">
+            <label id="dropzone" class="dropzone" for="pdfFile">
+              <input id="pdfFile" name="file" type="file" accept="application/pdf" required>
+              <div class="drop-main">
+                <div class="file-token">PDF</div>
+                <div class="file-copy">
+                  <div class="file-title">Upload document</div>
+                  <div id="fileName" class="file-name">Choose or drop a PDF file</div>
+                  <div id="fileDetail" class="file-detail">No file selected</div>
+                </div>
+              </div>
+            </label>
+
+            <div class="settings-grid">
+              <div>
+                <label for="chunkSize">Chunk size</label>
+                <input id="chunkSize" name="chunk_size" type="number" value="1200" min="200" step="50">
+              </div>
+              <div>
+                <label for="overlap">Overlap</label>
+                <input id="overlap" name="overlap" type="number" value="180" min="0" step="10">
+              </div>
+            </div>
+
+            <div class="toggle-list">
+              <label class="toggle"><input id="resetIndex" name="reset" type="checkbox" checked> Replace current index</label>
+              <label class="toggle"><input id="useOcr" name="use_ocr" type="checkbox"> OCR empty pages</label>
+            </div>
+
+            <div class="actions">
+              <button id="uploadButton" type="submit">Index PDF</button>
+              <button id="clearButton" class="secondary" type="button">Clear</button>
+            </div>
+            <div id="uploadMessage" class="message"></div>
+          </div>
+        </form>
+
+        <div class="panel">
+          <div class="panel-head">
+            <h2>Index</h2>
+            <span id="indexState" class="muted">Ready</span>
+          </div>
+          <div class="panel-body">
+            <div id="docMeta" class="doc-meta">
+              <div class="muted">No PDF uploaded in this session.</div>
+            </div>
+          </div>
+        </div>
+      </aside>
+
+      <section class="workspace">
+        <div class="panel chat-shell">
+          <div class="chat-head">
+            <div class="chat-head-copy">
+              <h2>Chat</h2>
+              <span id="chatState" class="muted">Ask from the indexed PDF. Answers use the strongest evidence only.</span>
+            </div>
+            <div class="chat-tools">
+              <span id="chatCount" class="muted">0 messages</span>
+              <button id="clearChatButton" class="ghost" type="button"><span class="btn-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 6h18"></path><path d="M8 6V4h8v2"></path><path d="M19 6l-1 14H6L5 6"></path></svg></span>Clear chat</button>
+            </div>
+          </div>
+
+          <div id="chatLog" class="chat-log" aria-live="polite">
+            <div class="empty-chat">Upload a PDF or use the current index, then ask a question. The conversation will appear here one message after another.</div>
+          </div>
+
+          <div class="composer">
+            <div class="composer-grid">
+              <div class="composer-main">
+                <label for="question">Question</label>
+                <textarea id="question" placeholder="Ask anything from the indexed PDF"></textarea>
+                <div class="quick-prompts">
+                  <button class="chip" type="button" data-prompt="Summarize the indexed PDF.">Summarize</button>
+                  <button class="chip" type="button" data-prompt="List the key points with the strongest page evidence.">Key points</button>
+                  <button class="chip" type="button" data-prompt="What are the important claims or ideas?">Claims</button>
+                  <button class="chip" type="button" data-prompt="What should I verify from this document?">Verify</button>
+                </div>
+                <div class="mode-controls" aria-label="Answer modes">
+                  <label class="toggle"><input id="thinkingMode" type="checkbox"> Thinking mode</label>
+                  <label class="toggle"><input id="webSearchMode" type="checkbox"> Web search mode</label>
+                </div>
+                <div id="qaMessage" class="message"></div>
+                <div id="busyBar" class="progress"><span></span></div>
+              </div>
+
+              <div class="composer-actions">
+                <div class="top-k-control">
+                  <label for="topK">Evidence limit</label>
+                  <input id="topK" type="number" value="4" min="1" max="8" step="1">
+                </div>
+                <button id="askButton"><span class="btn-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M21 15a4 4 0 0 1-4 4H8l-5 3V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4z"></path></svg></span>Ask</button>
+                <button id="searchButton" class="secondary">Search only</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    const statusDot = document.getElementById("statusDot");
+    const statusText = document.getElementById("statusText");
+    const collectionSubtitle = document.getElementById("collectionSubtitle");
+    const llmDot = document.getElementById("llmDot");
+    const llmText = document.getElementById("llmText");
+    const uploadForm = document.getElementById("uploadForm");
+    const uploadButton = document.getElementById("uploadButton");
+    const uploadMessage = document.getElementById("uploadMessage");
+    const docMeta = document.getElementById("docMeta");
+    const indexState = document.getElementById("indexState");
+    const question = document.getElementById("question");
+    const askButton = document.getElementById("askButton");
+    const searchButton = document.getElementById("searchButton");
+    const qaMessage = document.getElementById("qaMessage");
+    const clearButton = document.getElementById("clearButton");
+    const pdfFile = document.getElementById("pdfFile");
+    const fileName = document.getElementById("fileName");
+    const fileDetail = document.getElementById("fileDetail");
+    const dropzone = document.getElementById("dropzone");
+    const topK = document.getElementById("topK");
+    const thinkingMode = document.getElementById("thinkingMode");
+    const webSearchMode = document.getElementById("webSearchMode");
+    const busyBar = document.getElementById("busyBar");
+    const chatLog = document.getElementById("chatLog");
+    const chatState = document.getElementById("chatState");
+    const chatCount = document.getElementById("chatCount");
+    const clearChatButton = document.getElementById("clearChatButton");
+    const chatHistory = [];
+
+    async function jsonFetch(url, options = {}) {
+      const response = await fetch(url, options);
+      const text = await response.text();
+      let data;
+      try { data = text ? JSON.parse(text) : {}; } catch { data = { detail: text }; }
+      if (!response.ok) {
+        throw new Error(data.detail || `Request failed: ${response.status}`);
+      }
+      return data;
+    }
+
+    async function refreshHealth() {
+      try {
+        const data = await jsonFetch("/health");
+        statusDot.className = "dot ok";
+        statusText.textContent = `${data.database}/${data.collection}`;
+        collectionSubtitle.textContent = `${data.database} / ${data.collection}`;
+      } catch (error) {
+        statusDot.className = "dot bad";
+        statusText.textContent = "Milvus offline";
+      }
+    }
+
+    async function refreshLlm() {
+      try {
+        const data = await jsonFetch("/llm/check");
+        llmDot.className = data.ok ? "dot ok" : "dot bad";
+        llmText.textContent = data.ok ? data.model : "LLM offline";
+      } catch (error) {
+        llmDot.className = "dot bad";
+        llmText.textContent = "LLM offline";
+      }
+    }
+
+    pdfFile.addEventListener("change", () => {
+      const file = pdfFile.files && pdfFile.files[0];
+      fileName.textContent = file ? file.name : "Choose or drop a PDF file";
+      fileDetail.textContent = file ? `${formatBytes(file.size)} selected` : "No file selected";
+    });
+
+    for (const eventName of ["dragenter", "dragover"]) {
+      dropzone.addEventListener(eventName, (event) => {
+        event.preventDefault();
+        dropzone.classList.add("active");
+      });
+    }
+
+    for (const eventName of ["dragleave", "drop"]) {
+      dropzone.addEventListener(eventName, (event) => {
+        event.preventDefault();
+        dropzone.classList.remove("active");
+      });
+    }
+
+    dropzone.addEventListener("drop", (event) => {
+      const file = event.dataTransfer.files && event.dataTransfer.files[0];
+      if (!file) return;
+      const transfer = new DataTransfer();
+      transfer.items.add(file);
+      pdfFile.files = transfer.files;
+      fileName.textContent = file.name;
+      fileDetail.textContent = `${formatBytes(file.size)} selected`;
+    });
+
+    document.querySelectorAll("[data-prompt]").forEach((button) => {
+      button.addEventListener("click", () => {
+        question.value = button.dataset.prompt || "";
+        question.focus();
+      });
+    });
+
+    clearChatButton.addEventListener("click", () => {
+      resetChat();
+      chatHistory.length = 0;
+      qaMessage.className = "message";
+      qaMessage.textContent = "";
+      chatState.textContent = "Ask from the indexed PDF. Answers use the strongest evidence only.";
+      question.focus();
+    });
+
+    uploadForm.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      uploadButton.disabled = true;
+      uploadMessage.className = "message";
+      uploadMessage.textContent = "Uploading and indexing";
+      indexState.textContent = "Indexing";
+      const form = new FormData(uploadForm);
+      form.set("reset", document.getElementById("resetIndex").checked ? "true" : "false");
+      form.set("use_ocr", document.getElementById("useOcr").checked ? "true" : "false");
+      const extractedTab = openExtractionTab();
+
+      try {
+        const data = await jsonFetch("/pdf/upload", { method: "POST", body: form });
+        uploadMessage.className = "message ok";
+        uploadMessage.textContent = "Indexed successfully";
+        indexState.textContent = "Ready";
+        const extractedUrl = data.extracted_url || "";
+        docMeta.innerHTML = `
+          <div class="doc-name">${escapeHtml(data.filename)}</div>
+          <div class="stat-grid">
+            <div class="stat"><div class="stat-value">${data.pages}</div><div class="stat-label">Pages</div></div>
+            <div class="stat"><div class="stat-value">${data.pages_with_text}</div><div class="stat-label">With text</div></div>
+            <div class="stat"><div class="stat-value">${data.chunks}</div><div class="stat-label">Chunks</div></div>
+          </div>
+          <div>${escapeHtml(data.database)}/${escapeHtml(data.collection)}</div>
+          ${extractedUrl ? `<a class="view-link" href="${escapeHtml(extractedUrl)}" target="_blank" rel="noopener">View extracted data</a>` : ""}
+        `;
+        if (extractedUrl && extractedTab && !extractedTab.closed) {
+          extractedTab.location.href = extractedUrl;
+        }
+        if (document.getElementById("resetIndex").checked) {
+          chatHistory.length = 0;
+        }
+        chatState.textContent = "Ready for questions.";
+        appendChatMessage({
+          role: "assistant",
+          text: `Indexed ${data.filename}\n${data.pages} pages, ${data.pages_with_text} pages with text, ${data.chunks} chunks.\nExtracted data opened in a new tab.`,
+          state: "Indexed",
+        });
+      } catch (error) {
+        if (extractedTab && !extractedTab.closed) {
+          extractedTab.document.body.innerHTML = `<pre style="font: 15px/1.5 system-ui; padding: 24px; color: #ffb4b4; background: #111; white-space: pre-wrap;">Upload failed: ${escapeHtml(error.message)}</pre>`;
+        }
+        uploadMessage.className = "message bad";
+        uploadMessage.textContent = error.message;
+        indexState.textContent = "Failed";
+      } finally {
+        uploadButton.disabled = false;
+      }
+    });
+
+    askButton.addEventListener("click", () => askPdf(true));
+    searchButton.addEventListener("click", () => askPdf(false));
+    question.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
+        event.preventDefault();
+        askPdf(true);
+      }
+    });
+
+    clearButton.addEventListener("click", () => {
+      uploadForm.reset();
+      document.getElementById("chunkSize").value = "1200";
+      document.getElementById("overlap").value = "180";
+      document.getElementById("resetIndex").checked = true;
+      fileName.textContent = "Choose or drop a PDF file";
+      fileDetail.textContent = "No file selected";
+      uploadMessage.className = "message";
+      uploadMessage.textContent = "";
+      indexState.textContent = "Ready";
+      docMeta.innerHTML = '<div class="muted">No PDF uploaded in this session.</div>';
+    });
+
+    async function askPdf(generate) {
+      const value = question.value.trim();
+      if (!value) {
+        qaMessage.className = "message bad";
+        qaMessage.textContent = "Enter a question.";
+        return;
+      }
+
+      const requestHistory = chatHistory.slice(-8);
+      appendChatMessage({ role: "user", text: value, state: "You" });
+      if (generate) {
+        chatHistory.push({ role: "user", content: value });
+      }
+      question.value = "";
+      const pending = appendChatMessage({
+        role: "assistant",
+        text: generate ? `${activeAnswerMode()}...` : "Searching sources...",
+        state: generate ? activeAnswerMode() : "Searching",
+        loading: true,
+      });
+
+      askButton.disabled = true;
+      searchButton.disabled = true;
+      setBusy(true);
+      qaMessage.className = "message";
+      qaMessage.textContent = generate ? "Answering" : "Searching";
+      chatState.textContent = generate ? activeAnswerMode() : "Searching index";
+
+      try {
+        const data = await jsonFetch(generate ? "/ask" : "/search", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(generate
+            ? {
+                question: value,
+                top_k: readTopK(),
+                generate: true,
+                thinking: thinkingMode.checked,
+                web_search: webSearchMode.checked,
+                history: requestHistory,
+              }
+            : { query: value, top_k: readTopK() }),
+        });
+        const sourceResults = data.results || [];
+        const responseText = generate
+          ? (data.answer || "No generated answer. Review the sources below.")
+          : `Found ${sourceResults.length} relevant ${sourceResults.length === 1 ? "source" : "sources"}.`;
+        updateAssistantMessage(pending, {
+          text: responseText,
+          results: sourceResults,
+          state: generate ? (data.generated ? "Generated" : "Retrieved") : "Retrieved",
+        });
+        qaMessage.className = "message ok";
+        qaMessage.textContent = `${sourceResults.length} evidence ${sourceResults.length === 1 ? "source" : "sources"}`;
+        chatState.textContent = "Ready for the next question.";
+        if (generate) {
+          chatHistory.push({ role: "assistant", content: responseText });
+        }
+      } catch (error) {
+        if (generate && chatHistory.length && chatHistory[chatHistory.length - 1].role === "user") {
+          chatHistory.pop();
+        }
+        updateAssistantMessage(pending, {
+          text: `Request failed: ${error.message}`,
+          results: [],
+          state: "Failed",
+          failed: true,
+        });
+        qaMessage.className = "message bad";
+        qaMessage.textContent = error.message;
+        chatState.textContent = "Request failed.";
+      } finally {
+        askButton.disabled = false;
+        searchButton.disabled = false;
+        setBusy(false);
+        question.focus();
+      }
+    }
+
+    function activeAnswerMode() {
+      const modes = [];
+      if (thinkingMode.checked) modes.push("Thinking");
+      if (webSearchMode.checked) modes.push("Web search");
+      return modes.length ? modes.join(" + ") : "Generating";
+    }
+
+    function appendChatMessage({ role, text, state = "", loading = false, results = [] }) {
+      removeEmptyChat();
+      const row = document.createElement("article");
+      row.className = `chat-row ${role}`;
+
+      const avatar = document.createElement("div");
+      avatar.className = "avatar";
+      avatar.textContent = role === "user" ? "You" : "RAG";
+
+      const stack = document.createElement("div");
+      stack.className = "message-stack";
+
+      const bubble = document.createElement("div");
+      bubble.className = loading ? "bubble loading" : "bubble";
+      setBubbleText(bubble, text, role);
+
+      const meta = document.createElement("div");
+      meta.className = "message-meta";
+      meta.textContent = state ? `${state} - ${timeLabel()}` : timeLabel();
+
+      stack.appendChild(bubble);
+      stack.appendChild(meta);
+      if (results.length) {
+        stack.appendChild(renderSources(results));
+      }
+      row.appendChild(avatar);
+      row.appendChild(stack);
+      chatLog.appendChild(row);
+      updateChatCount();
+      scrollChatToBottom();
+      return row;
+    }
+
+    function updateAssistantMessage(row, { text, results = [], state = "", failed = false }) {
+      const bubble = row.querySelector(".bubble");
+      const meta = row.querySelector(".message-meta");
+      const stack = row.querySelector(".message-stack");
+      const oldSources = row.querySelector(".message-sources");
+      if (oldSources) oldSources.remove();
+
+      setBubbleText(bubble, text, "assistant");
+      bubble.classList.remove("loading");
+      bubble.classList.toggle("failed", failed);
+      meta.textContent = state ? `${state} - ${timeLabel()}` : timeLabel();
+      if (results.length) {
+        stack.appendChild(renderSources(results));
+      }
+      scrollChatToBottom();
+    }
+
+    function renderSources(items) {
+      const details = document.createElement("details");
+      details.className = "message-sources";
+
+      const summary = document.createElement("summary");
+      summary.textContent = `${items.length} evidence ${items.length === 1 ? "source" : "sources"}`;
+      details.appendChild(summary);
+
+      const list = document.createElement("div");
+      list.className = "source-list";
+
+      for (const item of items) {
+        const page = item.page_number == null ? "Source" : `Page ${item.page_number}`;
+        const pageIndex = item.page_index == null ? "" : `PageIndex ${item.page_index}`;
+        const citation = item.citation_number == null ? "" : `Evidence [${item.citation_number}]`;
+        const score = typeof item.score === "number" ? item.score.toFixed(3) : "0.000";
+        const scoreWidth = Math.max(6, Math.min(100, Number(score) * 100));
+        const div = document.createElement("div");
+        div.className = "source";
+        div.innerHTML = `
+          <div class="source-head">
+            <div class="source-name">${citation ? escapeHtml(citation) + " - " : ""}${escapeHtml(item.source_name || item.doc_path || "PDF source")}</div>
+            <div class="badge">${escapeHtml(page)}${pageIndex ? " | " + escapeHtml(pageIndex) : ""}</div>
+          </div>
+          <p>${escapeHtml(item.text || "")}</p>
+          <div class="score-track"><div class="score-fill" style="width: ${scoreWidth}%"></div></div>
+          <div class="score">score ${escapeHtml(score)} - chunk ${escapeHtml(item.chunk_index)}</div>
+        `;
+        list.appendChild(div);
+      }
+
+      details.appendChild(list);
+      return details;
+    }
+
+    function setBubbleText(bubble, text, role) {
+      if (role === "assistant") {
+        bubble.innerHTML = renderAnswerHtml(text);
+      } else {
+        bubble.textContent = text;
+      }
+    }
+
+    function renderAnswerHtml(text) {
+      return String(text || "")
+        .split("\n")
+        .map((line) => {
+          let html = escapeHtml(line);
+          const heading = html.match(/^#{1,4}\s+(.+)$/);
+          if (heading) {
+            html = `<span class="answer-heading">${heading[1]}</span>`;
+          } else {
+            html = html.replace(/^\s*[-*]\s+(.+)$/, '<span class="answer-bullet">• $1</span>');
+          }
+          html = html.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+          html = html.replace(/\[([0-9,\s]+)\]/g, '<span class="citation-chip">[$1]</span>');
+          return html;
+        })
+        .join("<br>");
+    }
+
+    function resetChat() {
+      chatLog.innerHTML = '<div class="empty-chat">Upload a PDF or use the current index, then ask a question. The conversation will appear here one message after another.</div>';
+      updateChatCount();
+    }
+
+    function openExtractionTab() {
+      const tab = window.open("", "_blank");
+      if (!tab) return null;
+      tab.document.write(`<!doctype html>
+        <html lang="en">
+        <head>
+          <meta charset="utf-8">
+          <meta name="viewport" content="width=device-width, initial-scale=1">
+          <title>Extracting PDF data</title>
+          <style>
+            body {
+              margin: 0;
+              min-height: 100vh;
+              display: grid;
+              place-items: center;
+              background: #0f1114;
+              color: #f4f7fa;
+              font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+            }
+            div {
+              border: 1px solid #343d48;
+              background: #171b20;
+              border-radius: 8px;
+              padding: 22px;
+              width: min(420px, calc(100vw - 32px));
+              line-height: 1.5;
+            }
+            strong { display: block; margin-bottom: 6px; }
+            span { color: #aab4c0; }
+          </style>
+        </head>
+        <body><div><strong>Extracting PDF data</strong><span>This tab will update when indexing finishes.</span></div></body>
+        </html>`);
+      tab.document.close();
+      return tab;
+    }
+
+    function removeEmptyChat() {
+      const empty = chatLog.querySelector(".empty-chat");
+      if (empty) empty.remove();
+    }
+
+    function updateChatCount() {
+      const count = chatLog.querySelectorAll(".chat-row").length;
+      chatCount.textContent = `${count} ${count === 1 ? "message" : "messages"}`;
+    }
+
+    function scrollChatToBottom() {
+      requestAnimationFrame(() => {
+        chatLog.scrollTop = chatLog.scrollHeight;
+      });
+    }
+
+    function readTopK() {
+      const value = Number.parseInt(topK.value, 10);
+      if (!Number.isFinite(value)) return 6;
+      return Math.max(1, Math.min(20, value));
+    }
+
+    function setBusy(active) {
+      busyBar.classList.toggle("active", active);
+    }
+
+    function timeLabel() {
+      return new Intl.DateTimeFormat([], { hour: "2-digit", minute: "2-digit" }).format(new Date());
+    }
+
+    function formatBytes(bytes) {
+      if (!Number.isFinite(bytes) || bytes <= 0) return "0 B";
+      const units = ["B", "KB", "MB", "GB"];
+      const index = Math.min(Math.floor(Math.log(bytes) / Math.log(1024)), units.length - 1);
+      return `${(bytes / Math.pow(1024, index)).toFixed(index ? 1 : 0)} ${units[index]}`;
+    }
+
+    function escapeHtml(value) {
+      return String(value)
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;")
+        .replaceAll("'", "&#039;");
+    }
+
+    updateChatCount();
+    refreshHealth();
+    refreshLlm();
+  </script>
+</body>
+</html>

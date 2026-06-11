@@ -1,0 +1,132 @@
+services:
+  etcd:
+    container_name: rag-milvus-etcd
+    image: quay.io/coreos/etcd:v3.5.18
+    environment:
+      ETCD_AUTO_COMPACTION_MODE: revision
+      ETCD_AUTO_COMPACTION_RETENTION: "1000"
+      ETCD_QUOTA_BACKEND_BYTES: "4294967296"
+      ETCD_SNAPSHOT_COUNT: "50000"
+    command: >
+      etcd
+      --advertise-client-urls=http://127.0.0.1:2379
+      --listen-client-urls=http://0.0.0.0:2379
+      --data-dir=/etcd
+    volumes:
+      - ./.milvus/etcd:/etcd
+    healthcheck:
+      test: ["CMD", "etcdctl", "endpoint", "health"]
+      interval: 30s
+      timeout: 20s
+      retries: 3
+
+  minio:
+    container_name: rag-milvus-minio
+    image: minio/minio:RELEASE.2025-04-22T22-12-26Z
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin
+    command: minio server /minio_data --console-address ":9001"
+    volumes:
+      - ./.milvus/minio:/minio_data
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      interval: 30s
+      timeout: 20s
+      retries: 3
+
+  milvus:
+    container_name: rag-milvus-standalone
+    image: milvusdb/milvus:v2.6.7
+    command: ["milvus", "run", "standalone"]
+    security_opt:
+      - seccomp:unconfined
+    environment:
+      ETCD_ENDPOINTS: etcd:2379
+      MINIO_ADDRESS: minio:9000
+      MINIO_ACCESS_KEY_ID: minioadmin
+      MINIO_SECRET_ACCESS_KEY: minioadmin
+    volumes:
+      - ./milvus_config/milvus.yaml:/milvus/configs/milvus.yaml:ro
+      - ./.milvus/milvus:/var/lib/milvus
+    ports:
+      - "19530:19530"
+      - "19191:9091"
+    depends_on:
+      etcd:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9091/healthz"]
+      interval: 30s
+      start_period: 90s
+      timeout: 20s
+      retries: 3
+
+  rag-api:
+    container_name: rag-api
+    build:
+      context: .
+    environment:
+      RAG_BACKEND: milvus
+      MILVUS_URI: ${MILVUS_URI:-http://milvus:19530}
+      MILVUS_DB: ${MILVUS_DB:-rag}
+      MILVUS_COLLECTION: ${MILVUS_COLLECTION:-rag_chunking_accuracy}
+      MILVUS_BOOTSTRAP_DB: ${MILVUS_BOOTSTRAP_DB:-default}
+      MILVUS_TIMEOUT: ${MILVUS_TIMEOUT:-10}
+      RAG_VECTOR_CANDIDATES: ${RAG_VECTOR_CANDIDATES:-160}
+      MILVUS_INDEX_TYPE: ${MILVUS_INDEX_TYPE:-DISKANN}
+      MILVUS_METRIC_TYPE: ${MILVUS_METRIC_TYPE:-COSINE}
+      MILVUS_DISKANN_SEARCH_LIST: ${MILVUS_DISKANN_SEARCH_LIST:-200}
+      RAG_LEXICAL_SCAN_LIMIT: ${RAG_LEXICAL_SCAN_LIMIT:-16000}
+      RAG_MILVUS_QUERY_WINDOW_LIMIT: ${RAG_MILVUS_QUERY_WINDOW_LIMIT:-16384}
+      RAG_CONTEXT_CHARS: ${RAG_CONTEXT_CHARS:-45000}
+      RAG_ANSWER_CANDIDATES: ${RAG_ANSWER_CANDIDATES:-50}
+      RAG_ANSWER_CONTEXT_RESULTS: ${RAG_ANSWER_CONTEXT_RESULTS:-6}
+      RAG_SEQUENCE_CONTEXT_RESULTS: ${RAG_SEQUENCE_CONTEXT_RESULTS:-8}
+      RAG_DISPLAY_SOURCES: ${RAG_DISPLAY_SOURCES:-3}
+      RAG_WEB_SEARCH_RESULTS: ${RAG_WEB_SEARCH_RESULTS:-4}
+      RAG_WEB_SEARCH_TIMEOUT: ${RAG_WEB_SEARCH_TIMEOUT:-8}
+      RAG_EMBEDDING_PROVIDER: ${RAG_EMBEDDING_PROVIDER:-fastembed}
+      RAG_EMBEDDING_MODEL: ${RAG_EMBEDDING_MODEL:-mixedbread-ai/mxbai-embed-large-v1}
+      RAG_EMBEDDING_CACHE_DIR: /app/.cache/fastembed
+      RAG_EMBEDDING_BATCH_SIZE: ${RAG_EMBEDDING_BATCH_SIZE:-16}
+      RAG_EMBEDDING_PROVIDERS: ${RAG_EMBEDDING_PROVIDERS:-}
+      RAG_EMBEDDING_CUDA: ${RAG_EMBEDDING_CUDA:-}
+      RAG_EMBEDDING_DEVICE_IDS: ${RAG_EMBEDDING_DEVICE_IDS:-}
+      RAG_RERANK_PROVIDER: ${RAG_RERANK_PROVIDER:-late-interaction}
+      RAG_RERANK_MODEL: ${RAG_RERANK_MODEL:-colbert-ir/colbertv2.0}
+      RAG_RERANK_CACHE_DIR: /app/.cache/fastembed
+      RAG_RERANK_CANDIDATES: ${RAG_RERANK_CANDIDATES:-30}
+      RAG_RERANK_BATCH_SIZE: ${RAG_RERANK_BATCH_SIZE:-8}
+      RAG_RERANK_WEIGHT: ${RAG_RERANK_WEIGHT:-0.82}
+      RAG_RERANK_PROVIDERS: ${RAG_RERANK_PROVIDERS:-}
+      RAG_RERANK_CUDA: ${RAG_RERANK_CUDA:-}
+      RAG_RERANK_DEVICE_IDS: ${RAG_RERANK_DEVICE_IDS:-}
+      RAG_LLM_MAX_TOKENS: ${RAG_LLM_MAX_TOKENS:-1800}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_MODEL: ${OPENAI_MODEL:-gpt-4o-mini}
+      LLM_BASE_URL: ${LLM_BASE_URL:-http://10.120.130.57:11434/api}
+      LLM_MODEL: ${LLM_MODEL:-qwen3.6:27b-q4_K_M}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_TIMEOUT: ${LLM_TIMEOUT:-180}
+      OCR_BASE_URL: ${OCR_BASE_URL:-http://10.120.130.48:11435/v1}
+      OCR_MODEL: ${OCR_MODEL:-olmOCR-2-7B}
+      OCR_API_KEY: ${OCR_API_KEY:-}
+      OCR_TIMEOUT: ${OCR_TIMEOUT:-30}
+      UPLOAD_DIR: /app/uploads
+    volumes:
+      - ./uploads:/app/uploads
+      - ./.model_cache:/app/.cache
+    ports:
+      - "12406:8000"
+    depends_on:
+      milvus:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=5).read()"]
+      interval: 30s
+      start_period: 20s
+      timeout: 10s
+      retries: 3

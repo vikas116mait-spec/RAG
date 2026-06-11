@@ -1,0 +1,11 @@
+.git
+.milvus
+.model_cache
+.rag
+.venv
+venv
+__pycache__
+*.pyc
+.env
+uploads
+.DS_Store

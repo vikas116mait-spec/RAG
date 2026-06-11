@@ -1,0 +1,51 @@
+# Local configuration and secrets
+.env
+.env.*
+!.env.example
+
+# Python environments and caches
+.venv/
+venv/
+env/
+ENV/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+coverage.xml
+htmlcov/
+
+# RAG runtime state and generated data
+.rag/
+.milvus/
+.model_cache/
+uploads/
+reports/
+*.sqlite
+*.sqlite3
+*.db
+
+# Model/vector artifacts that should be downloaded or rebuilt locally
+*.bin
+*.onnx
+*.pt
+*.pth
+*.safetensors
+*.faiss
+*.index
+*.npy
+*.npz
+*.pkl
+*.pickle
+
+# Logs and local-only workspace metadata
+*.log
+logs/
+.DS_Store
+.ipynb_checkpoints/
+.agents/
+.codex/
+.git/

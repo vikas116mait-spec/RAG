@@ -1,0 +1,23 @@
+FROM python:3.10-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1
+ENV PYTHONUNBUFFERED=1
+ARG DEBIAN_FRONTEND=noninteractive
+
+WORKDIR /app
+
+COPY requirements.txt pyproject.toml README.md ./
+COPY rag ./rag
+COPY scripts ./scripts
+COPY examples ./examples
+COPY web ./web
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends libgomp1 \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN pip install --no-cache-dir -r requirements.txt
+
+EXPOSE 8000
+
+CMD ["uvicorn", "rag.service:app", "--host", "0.0.0.0", "--port", "8000"]
